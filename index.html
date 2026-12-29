@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>划算資料庫｜平面設計戰情室（即時雲端同步）</title>
+  <style>
+    :root {
+      --bg: #f3efe6;
+      --paper: #fffdf8;
+      --ink: #141414;
+      --muted: #5b574f;
+      --soft: #dcd5c7;
+      --vermilion: #e04826;   /* 朱紅：主視覺 / 合計 */
+      --cobalt: #1d4ed8;      /* 鈷藍：線上 */
+      --emerald: #146c56;     /* 墨綠：線下 */
+      --ochre: #d99b16;       /* 赭黃：BTM / 警示 */
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      font-family: "Noto Sans TC", "PingFang TC", "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(rgba(20, 20, 20, 0.08) 1px, transparent 0),
+        linear-gradient(90deg, rgba(224, 72, 38, 0.04) 0, transparent 35%);
+      background-size: 16px 16px, 100% 100%;
+    }
+
+    .wrap {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    /* 平面設計海報標頭 */
+    .poster-header {
+      background: var(--paper);
+      border: 3px solid var(--ink);
+      box-shadow: 8px 8px 0 var(--ink);
+      padding: 20px 24px;
+      margin-bottom: 20px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 16px;
+      align-items: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .poster-header::after {
+      content: "";
+      position: absolute;
+      right: -36px;
+      top: -36px;
+      width: 148px;
+      height: 148px;
+      border-radius: 50%;
+      background: var(--vermilion);
+      opacity: 0.14;
+      pointer-events: none;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+    }
+
+    .swatch {
+      width: 12px;
+      height: 12px;
+      display: inline-block;
+      border: 1.5px solid var(--ink);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(26px, 3.6vw, 42px);
+      line-height: 1.08;
+      font-weight: 900;
+      letter-spacing: -0.025em;
+    }
+
+    .sync-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      z-index: 1;
+    }
+
+    .btn, select, input {
+      font-family: inherit;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      padding: 8px 14px;
+    }
+
+    .btn { cursor: pointer; transition: transform 0.08s ease; }
+    .btn:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--ink); }
+    .btn.primary { background: var(--vermilion); color: #fff; }
+    .btn.active { background: var(--ink); color: #fff; }
+
+    .status-text { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+    /* KPI 總覽 */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+
+    .kpi {
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      box-shadow: 5px 5px 0 var(--ink);
+      padding: 16px 18px;
+      position: relative;
+    }
+
+    .kpi-tag {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 7px;
+      border: 1.5px solid var(--ink);
+      color: #fff;
+    }
+
+    .kpi.total .kpi-tag { background: var(--vermilion); }
+    .kpi.online .kpi-tag { background: var(--cobalt); }
+    .kpi.offline .kpi-tag { background: var(--emerald); }
+
+    .kpi-label { font-size: 13px; font-weight: 800; color: var(--muted); }
+    .kpi-val { font-size: clamp(24px, 2.8vw, 36px); font-weight: 900; margin: 6px 0 4px; }
+    .kpi-sub { font-size: 12px; color: var(--muted); font-weight: 700; }
+
+    /* 區課業績下方：H-J 線上 TOP10 & L-N 線下 TOP10 */
+    .sku-top-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+      margin-bottom: 22px;
+    }
+
+    .card {
+      background: var(--paper);
+      border: 2.5px solid var(--ink);
+      box-shadow: 6px 6px 0 var(--ink);
+      padding: 16px 18px;
+    }
+
+    .card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      padding-bottom: 10px;
+      margin-bottom: 12px;
+      border-bottom: 2.5px solid var(--ink);
+    }
+
+    .card-title { margin: 0; font-size: 17px; font-weight: 900; }
+
+    .pill {
+      font-size: 11px;
+      font-weight: 900;
+      padding: 2px 8px;
+      border: 1.5px solid var(--ink);
+      background: var(--bg);
+    }
+    .pill.blue { background: #dbeafe; color: var(--cobalt); }
+    .pill.green { background: #d1fae5; color: var(--emerald); }
+    .pill.red { background: #fee2e2; color: var(--vermilion); }
+    .pill.gold { background: #fef3c7; color: #92400e; }
+
+    .sku-list {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      display: grid;
+      gap: 7px;
+    }
+
+    .sku-row {
+      display: grid;
+      grid-template-columns: 34px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 7px 9px;
+      border: 1.5px solid var(--soft);
+      background: #fff;
+      font-size: 13px;
+    }
+
+    .rank-badge {
+      width: 28px;
+      height: 28px;
+      display: grid;
+      place-items: center;
+      font-weight: 900;
+      font-size: 12px;
+      border: 1.5px solid var(--ink);
+      background: var(--bg);
+    }
+    .sku-row:nth-child(-n+3) .rank-badge { background: var(--vermilion); color: #fff; }
+
+    .sku-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .sku-amt { font-weight: 900; font-variant-numeric: tabular-nums; }
+
+    /* 主雙欄：左區顧問、右 TOP10 + BTM10 同步顯示 */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+      margin-bottom: 22px;
+    }
+
+    .right-stack { display: grid; gap: 18px; }
+    .advisor-list { display: grid; gap: 11px; }
+
+    .advisor-card {
+      border: 2px solid var(--ink);
+      background: #fff;
+      padding: 12px 14px;
+    }
+
+    .advisor-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .advisor-name { font-size: 16px; font-weight: 900; }
+
+    .advisor-metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 9px;
+      font-size: 12px;
+    }
+
+    .metric {
+      background: var(--bg);
+      padding: 6px 8px;
+      border-left: 3.5px solid var(--ink);
+    }
+    .metric.online { border-left-color: var(--cobalt); }
+    .metric.offline { border-left-color: var(--emerald); }
+    .metric.total { border-left-color: var(--vermilion); }
+
+    .bar {
+      height: 9px;
+      background: #e6e0d4;
+      border: 1px solid var(--ink);
+      margin-top: 9px;
+      overflow: hidden;
+    }
+    .bar > div { height: 100%; background: linear-gradient(90deg, var(--vermilion), var(--ochre)); }
+
+    .advisor-stores {
+      display: none;
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 2px dashed var(--ink);
+    }
+    .advisor-stores.open { display: block; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    th, td { padding: 6px 6px; border-bottom: 1px solid var(--soft); text-align: left; }
+    th { background: var(--bg); border-bottom: 2px solid var(--ink); font-weight: 900; }
+    .num { text-align: right !important; font-variant-numeric: tabular-nums; }
+
+    /* 下方查詢與即時單店明細 */
+    .search-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    .search-bar input { flex: 1 1 280px; background: #fff; font-size: 15px; }
+
+    .store-summary-strip {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .summary-tile {
+      border: 2px solid var(--ink);
+      background: #fff;
+      padding: 10px 12px;
+    }
+    .summary-tile small { display: block; color: var(--muted); font-weight: 700; font-size: 11px; }
+    .summary-tile strong { font-size: 18px; font-weight: 900; }
+
+    .detail-split {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin-bottom: 14px;
+    }
+
+    .detail-box {
+      border: 2px solid var(--ink);
+      background: #fff;
+      padding: 12px 14px;
+    }
+    .detail-box.online h4 { margin: 0 0 8px; color: var(--cobalt); font-weight: 900; }
+    .detail-box.offline h4 { margin: 0 0 8px; color: var(--emerald); font-weight: 900; }
+
+    .detail-items {
+      list-style: none;
+      margin: 0;
+      padding: 0;
+      max-height: 300px;
+      overflow: auto;
+    }
+    .detail-items li {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 6px 0;
+      border-bottom: 1px dotted var(--soft);
+      font-size: 13px;
+    }
+
+    @media (max-width: 1024px) {
+      .kpi-grid, .sku-top-grid, .main-grid, .detail-split, .poster-header, .store-summary-strip {
+        grid-template-columns: 1fr;
+      }
+      .sync-box { align-items: flex-start; }
+      .advisor-metrics { grid-template-columns: repeat(2, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- 海報標頭（Sheet ID、工作表名稱與自動更新頻率皆已隱藏，僅保留立即同步雲端） -->
+    <header class="poster-header">
+      <div>
+        <div class="eyebrow">
+          <span class="swatch" style="background:var(--vermilion)"></span>
+          <span class="swatch" style="background:var(--cobalt)"></span>
+          <span class="swatch" style="background:var(--emerald)"></span>
+          Swiss Editorial Sales Poster · 划算資料庫
+        </div>
+        <h1>區課業績與單品銷售戰情室</h1>
+      </div>
+      <div class="sync-box">
+        <button class="btn primary" id="btnSyncNow" type="button">立即同步雲端</button>
+        <div class="status-text" id="syncStatus">初始化中...</div>
+      </div>
+    </header>
+
+    <!-- 區課業績 KPI -->
+    <section class="kpi-grid">
+      <div class="kpi total">
+        <span class="kpi-tag">TOTAL</span>
+        <div class="kpi-label">區課所有業績總計</div>
+        <div class="kpi-val" id="kpiTotal">—</div>
+        <div class="kpi-sub" id="kpiAvgStore">平均單店業績：—</div>
+      </div>
+      <div class="kpi online">
+        <span class="kpi-tag">ONLINE</span>
+        <div class="kpi-label">區課線上業績總計</div>
+        <div class="kpi-val" id="kpiOnline">—</div>
+        <div class="kpi-sub" id="kpiOnlineAvg">平均單店線上：—</div>
+      </div>
+      <div class="kpi offline">
+        <span class="kpi-tag">OFFLINE</span>
+        <div class="kpi-label">區課線下業績總計</div>
+        <div class="kpi-val" id="kpiOffline">—</div>
+        <div class="kpi-sub" id="kpiOfflineAvg">線下平均業績：—</div>
+      </div>
+    </section>
+
+    <!-- 區課業績下方：H-J 線上單品 TOP10 & L-N 線下單品 TOP10 -->
+    <section class="sku-top-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">區課線上單品 TOP 10</h2>
+          <span class="pill blue">H–J 欄</span>
+        </div>
+        <ul class="sku-list" id="onlineTop10List"></ul>
+      </div>
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">區課線下單品 TOP 10</h2>
+          <span class="pill green">L–N 欄</span>
+        </div>
+        <ul class="sku-list" id="offlineTop10List"></ul>
+      </div>
+    </section>
+
+    <!-- 左側區顧問概況 / 右側單店 TOP10 & BTM10 同步顯示 -->
+    <section class="main-grid">
+      <div class="card">
+        <div class="card-head">
+          <h2 class="card-title">區顧問區組業績總計排序 & 線下平均合計</h2>
+          <span class="pill">A–F 彙總</span>
+        </div>
+        <div class="advisor-list" id="advisorOverview"></div>
+      </div>
+
+      <div class="right-stack">
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">區課單店 TOP 10</h2>
+            <span class="pill red">HIGH</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>#</th><th>門市</th><th>區顧問</th><th class="num">線上</th><th class="num">線下</th><th class="num">合計</th></tr>
+            </thead>
+            <tbody id="top10Body"></tbody>
+          </table>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2 class="card-title">區課單店 BTM 10</h2>
+            <span class="pill gold">LOW</span>
+          </div>
+          <table>
+            <thead>
+              <tr><th>#</th><th>門市</th><th>區顧問</th><th class="num">線上</th><th class="num">線下</th><th class="num">合計</th></tr>
+            </thead>
+            <tbody id="btm10Body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 下方查詢框：輸入門市名稱後立即呈現單店業績與 P-S / U-X 商品明細 -->
+    <section class="card" id="storeQuerySection">
+      <div class="card-head">
+        <h2 class="card-title">門市查詢與即時單店銷售明細</h2>
+        <span class="pill" id="selectedStoreBadge">尚未指定</span>
+      </div>
+
+      <div class="search-bar">
+        <input id="storeSearch" type="search" list="storeSuggestions" placeholder="輸入門市名稱立即顯示業績與商品明細（如：二崙、三釗、水林、大屯）" autocomplete="off" />
+        <datalist id="storeSuggestions"></datalist>
+        <select id="advisorFilter"><option value="">全部區顧問</option></select>
+      </div>
+
+      <div class="store-summary-strip">
+        <div class="summary-tile"><small>查詢門市 / 區顧問</small><strong id="sumStoreName">—</strong></div>
+        <div class="summary-tile"><small>今年線上業績</small><strong id="sumOnline" style="color:var(--cobalt)">—</strong></div>
+        <div class="summary-tile"><small>今年線下業績</small><strong id="sumOffline" style="color:var(--emerald)">—</strong></div>
+        <div class="summary-tile"><small>業績合計 / 線下佔比</small><strong id="sumTotal" style="color:var(--vermilion)">—</strong></div>
+      </div>
+
+      <div class="detail-split" id="storeDetailBox">
+        <div class="detail-box online">
+          <h4 id="onlineDetailTitle">門市線上單品明細（P–S）</h4>
+          <ul class="detail-items" id="onlineItemList"></ul>
+        </div>
+        <div class="detail-box offline">
+          <h4 id="offlineDetailTitle">門市線下單品明細（U–X）</h4>
+          <ul class="detail-items" id="offlineItemList"></ul>
+        </div>
+      </div>
+
+      <div style="overflow:auto; max-height:220px; border:1.5px solid var(--ink);">
+        <table>
+          <thead>
+            <tr>
+              <th>門市</th><th>區顧問</th><th class="num">今年線上</th><th class="num">今年線下</th>
+              <th class="num">合計</th><th class="num">線下佔比</th><th>P-S / U-X</th><th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="storeTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const CONFIG = {
+      sheetId: "13J3CUoQQZCJgIecHeLbz0oXmD6cE4o_Gk0tiLa5KBlo",
+      sheetName: "工作表1",
+      autoRefreshMs: 300000
+    };
+
+    const FALLBACK_STORES = [
+      ["吳建旻","三釗",34609,10714,45323],["吳建旻","土庫中正",10173,5352,15525],["吳建旻","庫中",53266,6090,59356],
+      ["吳建旻","庫高",30866,16600,47466],["吳建旻","麥中",12458,15501,27959],["吳建旻","麥鄉",22026,11493,33519],
+      ["吳建旻","麥寮",18159,6752,24911],["吳建旻","麥豐",15652,4045,19697],["吳建旻","新安慶",11164,7966,19130],
+      ["吳政龍","口湖",10275,2939,13214],["吳政龍","冬念",74755,16971,91726],["吳政龍","宜梧",5256,3520,8776],
+      ["吳政龍","虎威",57074,16885,73959],["吳政龍","崙中",4062,9907,13969],["吳政龍","崙多",4096,8570,12666],
+      ["吳政龍","崙背",35555,4287,39842],["吳政龍","湖東",245,8196,8441],["吳政龍","羅威",912,7810,8722],
+      ["沈冠維","二崙",55854,4209,60063],["沈冠維","永茂",16994,4022,21016],["沈冠維","安榮",47869,3749,51618],
+      ["沈冠維","東億",59276,26786,86062],["沈冠維","油車",9839,5749,15588],["沈冠維","後安",12564,5341,17905],
+      ["沈冠維","麥福",0,570,570],["沈冠維","富登",9940,2915,12855],["沈冠維","義崙",61380,1147,62527],
+      ["許挺威","元東",13108,4384,17492],["許挺威","北英",27502,4570,32072],["許挺威","北港",24461,8718,33179],
+      ["許挺威","民樂",11061,1252,12313],["許挺威","宇宸",65363,8320,73683],["許挺威","宗聖",20272,3566,23838],
+      ["許挺威","虎爺",15464,8422,23886],["許挺威","朝天宮",83824,9941,93765],["許挺威","新德",47595,13096,60691],
+      ["陳仲祺","五條港",3505,13317,16822],["陳仲祺","水尾村",67367,5540,72907],["陳仲祺","冬美",3448,4458,7906],
+      ["陳仲祺","林厝",46753,4499,51252],["陳仲祺","虎大",26155,7326,33481],["陳仲祺","星月",6113,876,6989],
+      ["陳仲祺","星旺",1437,279,1716],["陳仲祺","星鑫",15359,3675,19034],["陳仲祺","夏恩",14603,4557,19160],
+      ["陳嘉豪","虎尾永聖",24286,13010,37296],["陳嘉豪","虎真",17969,6306,24275],["陳嘉豪","虎高",9805,1850,11655],
+      ["陳嘉豪","虎興北",92041,9783,101824],["陳嘉豪","高南",278,5018,5296],["陳嘉豪","圓真",780,5927,6707],
+      ["陳嘉豪","儒虎",21013,6139,27152],
+      ["劉建緯","大埤",9197,8449,17646],["劉建緯","大琬",15930,1274,17204],["劉建緯","東尊",4242,1440,5682],
+      ["劉建緯","虎欣",57384,3042,60426],["劉建緯","馬光",14507,4037,18544],["劉建緯","新湖",25244,9762,35006],
+      ["劉建緯","褒忠",11074,10398,21472],["劉建緯","褒旺",10883,4382,15265],
+      ["蔡奕凡","大屯",77406,7360,84766],["蔡奕凡","元西",25824,13446,39270],["蔡奕凡","元長",67252,5530,72782],
+      ["蔡奕凡","元祖",12839,5089,17928],["蔡奕凡","四湖",3117,8087,11204],["蔡奕凡","長旺",1751,2457,4208],
+      ["蔡奕凡","晟泰",80920,18331,99251],["蔡奕凡","御豪",56231,15933,72164],["蔡奕凡","新台西",4473,11480,15953],
+      ["謝承叡","三勝",9360,2279,11639],["謝承叡","大茄苳",17080,95,17175],["謝承叡","工專",17080,1210,18290],
+      ["謝承叡","水林",92463,25956,118419],["謝承叡","快來",13589,10190,23779],["謝承叡","李斯特",9289,640,9929],
+      ["謝承叡","金湖村",78476,1181,79657],["謝承叡","聖淳",8232,13112,21344]
+    ];
+
+    let STORES = [];
+    let ONLINE_TOP_SKUS = [];
+    let OFFLINE_TOP_SKUS = [];
+    let activeStoreName = "二崙";
+
+    const toNum = (v) => {
+      if (typeof v === "number") return Number.isFinite(v) ? v : 0;
+      const n = parseFloat(String(v ?? "").replace(/,/g, "").trim());
+      return Number.isFinite(n) ? n : 0;
+    };
+    const fmt = (n) => Math.round(n).toLocaleString("zh-Hant-TW");
+    const fmtDec = (n) => Number(n).toLocaleString("zh-Hant-TW", { maximumFractionDigits: 2 });
+
+    function parseSheetRows(rows) {
+      const storeMap = new Map();
+      const onlineSkuMap = new Map();
+      const offlineSkuMap = new Map();
+
+      const ensureStore = (advisor, name, online = 0, offline = 0, total = null) => {
+        if (!name) return null;
+        if (!storeMap.has(name)) {
+          const sum = total !== null ? total : online + offline;
+          storeMap.set(name, {
+            advisor: advisor || "未分組",
+            store: name, online, offline, total: sum,
+            offlineRatio: sum > 0 ? offline / sum : 0,
+            onlineItems: [], offlineItems: []
+          });
+        }
+        return storeMap.get(name);
+      };
+
+      for (const r of rows) {
+        const c = (r.c || []).map(cell => (cell ? (cell.f ?? cell.v ?? "") : ""));
+        const advisor = String(c[0] || "").trim();
+        const storeName = String(c[1] || "").trim();
+        if (advisor && storeName && advisor !== "區顧問") {
+          const online = toNum(c[2]);
+          const offline = toNum(c[3]);
+          const total = c[4] !== "" ? toNum(c[4]) : online + offline;
+          const st = ensureStore(advisor, storeName, online, offline, total);
+          Object.assign(st, { advisor, online, offline, total, offlineRatio: total > 0 ? offline / total : 0 });
+        }
+
+        const hItem = String(c[7] || "").trim();
+        const iAmt = toNum(c[8]);
+        const jRank = toNum(c[9]);
+        if (hItem && hItem !== "線上單品") {
+          const prev = onlineSkuMap.get(hItem);
+          if (!prev || iAmt > prev.amount) onlineSkuMap.set(hItem, { item: hItem, amount: iAmt, rank: jRank || 9999 });
+        }
+
+        const lItem = String(c[11] || "").trim();
+        const mAmt = toNum(c[12]);
+        const nRank = toNum(c[13]);
+        if (lItem && lItem !== "區課線下單品") {
+          const prev = offlineSkuMap.get(lItem);
+          if (!prev || mAmt > prev.amount) offlineSkuMap.set(lItem, { item: lItem, amount: mAmt, rank: nRank || 9999 });
+        }
+
+        const pStore = String(c[15] || "").trim();
+        const qItem = String(c[16] || "").trim();
+        const rAmt = toNum(c[17]);
+        const sRank = String(c[18] || "").trim();
+        if (pStore && qItem && pStore !== "門市") ensureStore("", pStore).onlineItems.push({ item: qItem, amount: rAmt, rank: sRank });
+
+        const uStore = String(c[20] || "").trim();
+        const vItem = String(c[21] || "").trim();
+        const wAmt = toNum(c[22]);
+        const xRank = String(c[23] || "").trim();
+        if (uStore && vItem && uStore !== "門市") ensureStore("", uStore).offlineItems.push({ item: vItem, amount: wAmt, rank: xRank });
+      }
+
+      return {
+        stores: [...storeMap.values()].filter(s => s.advisor !== "未分組" || s.onlineItems.length || s.offlineItems.length),
+        onlineTop: [...onlineSkuMap.values()].sort((a, b) => a.rank - b.rank || b.amount - a.amount).slice(0, 10),
+        offlineTop: [...offlineSkuMap.values()].sort((a, b) => a.rank - b.rank || b.amount - a.amount).slice(0, 10)
+      };
+    }
+
+    function fetchSheet() {
+      return new Promise((resolve, reject) => {
+        const cb = "__gs_cb_" + Date.now() + "_" + Math.floor(Math.random() * 1e6);
+        const script = document.createElement("script");
+        const timeout = setTimeout(() => { cleanup(); reject(new Error("連線逾時")); }, 12000);
+        const cleanup = () => { clearTimeout(timeout); delete window[cb]; script.remove(); };
+
+        window[cb] = (resp) => {
+          cleanup();
+          if (!resp || resp.status === "error") return reject(new Error("試算表讀取失敗"));
+          resolve(parseSheetRows(resp.table?.rows || []));
+        };
+        script.src = `https://docs.google.com/spreadsheets/d/${CONFIG.sheetId}/gviz/tq?sheet=${encodeURIComponent(CONFIG.sheetName)}&tqx=out:json;responseHandler:${cb}&_=${Date.now()}`;
+        script.onerror = () => { cleanup(); reject(new Error("權限或網路阻擋")); };
+        document.body.appendChild(script);
+      });
+    }
+
+    function renderSkuTop(elId, items) {
+      const el = document.getElementById(elId);
+      if (!items.length) {
+        el.innerHTML = `<li class="sku-row"><span class="rank-badge">-</span><span class="sku-name" style="color:var(--muted)">待雲端同步單品榜單</span><span class="sku-amt">—</span></li>`;
+        return;
+      }
+      el.innerHTML = items.map((x, idx) => `
+        <li class="sku-row">
+          <span class="rank-badge">${idx + 1}</span>
+          <span class="sku-name" title="${x.item}">${x.item}</span>
+          <span class="sku-amt">$${fmtDec(x.amount)}</span>
+        </li>
+      `).join("");
+    }
+
+    function renderAll() {
+      const total = STORES.reduce((a, b) => a + b.total, 0);
+      const online = STORES.reduce((a, b) => a + b.online, 0);
+      const offline = STORES.reduce((a, b) => a + b.offline, 0);
+      const n = STORES.length || 1;
+
+      document.getElementById("kpiTotal").textContent = `$${fmt(total)}`;
+      document.getElementById("kpiAvgStore").textContent = `平均單店業績：$${fmt(total / n)}`;
+      document.getElementById("kpiOnline").textContent = `$${fmt(online)}`;
+      document.getElementById("kpiOnlineAvg").textContent = `平均單店線上：$${fmt(online / n)}`;
+      document.getElementById("kpiOffline").textContent = `$${fmt(offline)}`;
+      document.getElementById("kpiOfflineAvg").textContent = `線下平均業績：$${fmt(offline / n)}`;
+
+      document.getElementById("storeSuggestions").innerHTML =
+        STORES.map(s => `<option value="${s.store}"></option>`).join("");
+
+      renderSkuTop("onlineTop10List", ONLINE_TOP_SKUS);
+      renderSkuTop("offlineTop10List", OFFLINE_TOP_SKUS);
+
+      const advMap = new Map();
+      for (const s of STORES) {
+        if (!advMap.has(s.advisor)) advMap.set(s.advisor, { advisor: s.advisor, total: 0, online: 0, offline: 0, stores: [] });
+        const g = advMap.get(s.advisor);
+        g.total += s.total; g.online += s.online; g.offline += s.offline; g.stores.push(s);
+      }
+      const advisors = [...advMap.values()].sort((a, b) => b.total - a.total);
+      const maxAdv = advisors[0]?.total || 1;
+
+      const filterEl = document.getElementById("advisorFilter");
+      const prev = filterEl.value;
+      filterEl.innerHTML = `<option value="">全部區顧問</option>` + advisors.map(g =>
+        `<option value="${g.advisor}">${g.advisor}（${g.stores.length} 店）</option>`
+      ).join("");
+      filterEl.value = prev;
+
+      document.getElementById("advisorOverview").innerHTML = advisors.map((g, idx) => {
+        const sorted = [...g.stores].sort((a, b) => b.total - a.total);
+        const avgStore = g.total / g.stores.length;
+        const avgOffline = g.offline / g.stores.length;
+        return `
+          <div class="advisor-card">
+            <div class="advisor-top">
+              <div>
+                <span class="advisor-name">#${idx + 1} ${g.advisor}</span>
+                <span style="font-size:12px;color:var(--muted);"> · ${g.stores.length} 店</span>
+              </div>
+              <button class="btn" type="button" data-toggle-adv="${g.advisor}">展開門市</button>
+            </div>
+            <div class="advisor-metrics">
+              <div class="metric total">總計：<strong>$${fmt(g.total)}</strong></div>
+              <div class="metric online">線上：<strong>$${fmt(g.online)}</strong></div>
+              <div class="metric offline">線下平均：<strong>$${fmt(avgOffline)}</strong></div>
+              <div class="metric">平均單店：<strong>$${fmt(avgStore)}</strong></div>
+            </div>
+            <div class="bar"><div style="width:${(g.total / maxAdv * 100).toFixed(1)}%"></div></div>
+            <div class="advisor-stores" id="adv-${g.advisor}">
+              <table>
+                <thead><tr><th>門市</th><th class="num">線上</th><th class="num">線下</th><th class="num">合計</th><th>明細</th></tr></thead>
+                <tbody>
+                  ${sorted.map(st => `
+                    <tr>
+                      <td>${st.store}</td><td class="num">$${fmt(st.online)}</td><td class="num">$${fmt(st.offline)}</td>
+                      <td class="num"><strong>$${fmt(st.total)}</strong></td>
+                      <td><button class="btn" type="button" data-sel-store="${st.store}">查看</button></td>
+                    </tr>
+                  `).join("")}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const byTotalDesc = [...STORES].sort((a, b) => b.total - a.total);
+      const byTotalAsc = [...STORES].sort((a, b) => a.total - b.total);
+      const rowHtml = (list, prefix) => list.slice(0, 10).map((s, i) => `
+        <tr style="cursor:pointer" onclick="pickStore('${s.store}')">
+          <td><strong>${prefix}${i + 1}</strong></td>
+          <td>${s.store}</td><td>${s.advisor}</td>
+          <td class="num">$${fmt(s.online)}</td><td class="num">$${fmt(s.offline)}</td>
+          <td class="num"><strong>$${fmt(s.total)}</strong></td>
+        </tr>
+      `).join("");
+      document.getElementById("top10Body").innerHTML = rowHtml(byTotalDesc, "");
+      document.getElementById("btm10Body").innerHTML = rowHtml(byTotalAsc, "B");
+
+      applyQueryAndRender();
+    }
+
+    function pickStore(name) {
+      document.getElementById("storeSearch").value = name;
+      applyQueryAndRender();
+      document.getElementById("storeQuerySection").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function applyQueryAndRender() {
+      const q = document.getElementById("storeSearch").value.trim().toLowerCase();
+      const adv = document.getElementById("advisorFilter").value;
+
+      const list = STORES.filter(s =>
+        (!adv || s.advisor === adv) &&
+        (!q || s.store.toLowerCase().includes(q) || s.advisor.toLowerCase().includes(q))
+      ).sort((a, b) => b.total - a.total);
+
+      const exact = q ? list.find(s => s.store.toLowerCase() === q) : null;
+      const target = exact || list[0] || STORES.find(s => s.store === activeStoreName) || STORES[0];
+
+      if (target) {
+        activeStoreName = target.store;
+        renderStoreDetail(target);
+      }
+
+      document.getElementById("storeTableBody").innerHTML = list.map(s => `
+        <tr>
+          <td><strong>${s.store}</strong></td><td>${s.advisor}</td>
+          <td class="num">$${fmt(s.online)}</td><td class="num">$${fmt(s.offline)}</td>
+          <td class="num"><strong>$${fmt(s.total)}</strong></td>
+          <td class="num">${(s.offlineRatio * 100).toFixed(1)}%</td>
+          <td>${s.onlineItems.length} / ${s.offlineItems.length}</td>
+          <td><button class="btn ${s.store === activeStoreName ? "active" : ""}" type="button" onclick="pickStore('${s.store}')">明細</button></td>
+        </tr>
+      `).join("");
+    }
+
+    function renderStoreDetail(st) {
+      const pct = (st.offlineRatio * 100).toFixed(1);
+      document.getElementById("selectedStoreBadge").textContent = `${st.store} · ${st.advisor}`;
+      document.getElementById("sumStoreName").textContent = `${st.store}（${st.advisor}）`;
+      document.getElementById("sumOnline").textContent = `$${fmt(st.online)}`;
+      document.getElementById("sumOffline").textContent = `$${fmt(st.offline)}`;
+      document.getElementById("sumTotal").textContent = `$${fmt(st.total)}（${pct}%）`;
+
+      document.getElementById("onlineDetailTitle").textContent =
+        `門市線上單品明細（P–S · ${st.onlineItems.length} 筆）`;
+      document.getElementById("offlineDetailTitle").textContent =
+        `門市線下單品明細（U–X · ${st.offlineItems.length} 筆）`;
+
+      const sortRank = (a, b) => (parseInt(a.rank, 10) || 9999) - (parseInt(b.rank, 10) || 9999);
+      const onList = [...st.onlineItems].sort(sortRank);
+      const offList = [...st.offlineItems].sort(sortRank);
+
+      document.getElementById("onlineItemList").innerHTML = onList.length
+        ? onList.map(x => `<li><span>${x.rank ? `#${x.rank} ` : ""}${x.item}</span><strong>$${fmtDec(x.amount)}</strong></li>`).join("")
+        : `<li><span style="color:var(--muted)">此門市於 P–S 欄無線上單品資料</span></li>`;
+
+      document.getElementById("offlineItemList").innerHTML = offList.length
+        ? offList.map(x => `<li><span>${x.rank ? `#${x.rank} ` : ""}${x.item}</span><strong>$${fmtDec(x.amount)}</strong></li>`).join("")
+        : `<li><span style="color:var(--muted)">此門市於 U–X 欄無線下單品資料</span></li>`;
+    }
+
+    async function syncNow() {
+      const statusEl = document.getElementById("syncStatus");
+      statusEl.textContent = "雲端同步中...";
+      try {
+        const res = await fetchSheet();
+        if (!res.stores.length) throw new Error("空資料");
+        STORES = res.stores;
+        ONLINE_TOP_SKUS = res.onlineTop;
+        OFFLINE_TOP_SKUS = res.offlineTop;
+        statusEl.textContent = `已同步（${STORES.length} 店）· ${new Date().toLocaleTimeString("zh-Hant-TW")}`;
+      } catch (e) {
+        if (!STORES.length) {
+          STORES = FALLBACK_STORES.map(([advisor, store, online, offline, total]) => ({
+            advisor, store, online, offline, total,
+            offlineRatio: total > 0 ? offline / total : 0,
+            onlineItems: [], offlineItems: []
+          }));
+        }
+        statusEl.textContent = `備援資料（${e.message}）· ${new Date().toLocaleTimeString("zh-Hant-TW")}`;
+      }
+      renderAll();
+    }
+
+    document.getElementById("advisorOverview").addEventListener("click", (e) => {
+      const t = e.target.closest("[data-toggle-adv]");
+      if (t) {
+        document.getElementById(`adv-${t.dataset.toggleAdv}`).classList.toggle("open");
+        t.classList.toggle("active");
+        return;
+      }
+      const s = e.target.closest("[data-sel-store]");
+      if (s) pickStore(s.dataset.selStore);
+    });
+
+    document.getElementById("btnSyncNow").addEventListener("click", syncNow);
+    document.getElementById("storeSearch").addEventListener("input", applyQueryAndRender);
+    document.getElementById("advisorFilter").addEventListener("change", applyQueryAndRender);
+
+    setInterval(syncNow, CONFIG.autoRefreshMs);
+    syncNow();
+  </script>
+</body>
+</html>
